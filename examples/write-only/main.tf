@@ -8,6 +8,7 @@ module "label" {
 }
 
 module "service_secrets" {
+  # checkov:skip=CKV2_AWS_34: False positive, the parameter is a SecureString. Checkov can't resolve the type inside the module.
   source = "../../"
 
   context    = module.label.context

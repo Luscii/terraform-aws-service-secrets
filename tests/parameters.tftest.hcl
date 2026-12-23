@@ -31,6 +31,15 @@ run "only_encrypted_values_are_write_only" {
   }
 
   assert {
+    condition = (
+      aws_ssm_parameter.param["dsn"].type == "SecureString"
+      && aws_ssm_parameter.param["webhook"].type == "SecureString"
+      && aws_ssm_parameter.param["plain"].type == "String"
+    )
+    error_message = "Sensitive and webhook parameters must be encrypted, others not"
+  }
+
+  assert {
     condition     = nonsensitive(aws_ssm_parameter.param["dsn"].value) != "first"
     error_message = "value must stay unset for a sensitive parameter, it is stored in state"
   }
