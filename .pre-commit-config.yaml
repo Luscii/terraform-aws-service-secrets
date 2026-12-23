@@ -16,7 +16,7 @@ repos:
       - id: terraform_tflint
       - id: terraform_checkov
         args:
-          - --args=--config-file ./.checkov-config.yml
+          - --args=--config-file __GIT_WORKING_DIR__/.checkov-config.yml
   - repo: https://github.com/python-jsonschema/check-jsonschema
     rev: 0.28.4
     hooks:
