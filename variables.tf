@@ -59,12 +59,19 @@ variable "kms_key_id" {
 
 variable "secrets" {
   type = map(object({
-    value          = optional(string)
-    description    = optional(string)
-    value_from_arn = optional(string)
+    value            = optional(string)
+    value_wo_version = optional(number)
+    description      = optional(string)
+    value_from_arn   = optional(string)
   }))
   sensitive   = true
-  description = "Map of secrets, each key will be the name. When the value is set, a secret is created. Otherwise the arn of existing secret is added to the outputs."
+  description = <<-EOT
+    Map of secrets, each key will be the name. Set one of these per secret:
+    - `value`: creates a secret with this value. The value is not stored in state, only a short hash of it that triggers an update when the value changes. It can appear in a saved plan file.
+    - `value_wo_version`: creates a secret with the value from `secret_values_wo` under the same key, which is stored in neither state nor plan files. Raise the number to write a changed value.
+    - `value_from_arn`: adds the arn of an existing secret to the outputs.
+    Creating a secret requires `kms_key_id`.
+  EOT
   default     = {}
 
   validation {
@@ -84,10 +91,41 @@ variable "secrets" {
   validation {
     condition = alltrue([
       for key, value in var.secrets :
+      value.value_wo_version == null ? true : value.value == null && value.value_from_arn == null
+    ])
+    error_message = "value_wo_version cannot be combined with value or value_from_arn"
+  }
+
+  validation {
+    condition = alltrue([
+      for key, value in var.secrets :
       value.value_from_arn == null ? true :
       length(regexall("^arn:aws:secretsmanager:[a-zA-Z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9-_/!]+-[a-zA-Z0-9]{6}$", value.value_from_arn)) > 0
     ])
     error_message = "The value_from_arn must be a valid Secrets Manager ARN with format: arn:aws:secretsmanager:region:account-id:secret:secret-name-suffix"
+  }
+}
+
+variable "secret_values_wo" {
+  type        = map(string)
+  ephemeral   = true
+  sensitive   = true
+  description = "Values for the secrets that set `value_wo_version`, by the same key. Ephemeral: never stored in state or plan files, so the value must be available in every plan and apply, including the apply of a saved plan."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for key, value in var.secrets :
+      value.value_wo_version == null ? true : try(var.secret_values_wo[key], null) != null
+    ])
+    error_message = "Every secret with value_wo_version needs a value under the same key in secret_values_wo"
+  }
+
+  validation {
+    condition = alltrue([
+      for key in keys(var.secret_values_wo) : try(var.secrets[key].value_wo_version, null) != null
+    ])
+    error_message = "Every key in secret_values_wo needs an entry in secrets with value_wo_version set"
   }
 }
 

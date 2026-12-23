@@ -46,3 +46,42 @@ jobs:
           output_format: cli
           output_file_path: console
           config_file: .checkov-config.yml
+
+  test:
+    name: test (Terraform ${{ matrix.terraform }}, aws ${{ matrix.aws }})
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read # for actions/checkout to fetch code
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The minimum versions declared in versions.tf
+          - terraform: "1.11.4"
+            aws: "6.50.0"
+          - terraform: "latest"
+            aws: "latest"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ matrix.terraform }}
+      - name: Pin the AWS provider
+        if: matrix.aws != 'latest'
+        working-directory: ${{ inputs.terraform_directory }}
+        env:
+          AWS_PROVIDER_VERSION: ${{ matrix.aws }}
+        run: |
+          printf 'terraform {\n  required_providers {\n    aws = {\n      source  = "hashicorp/aws"\n      version = "%s"\n    }\n  }\n}\n' "$AWS_PROVIDER_VERSION" > versions_override.tf
+      - name: Terraform init
+        run: terraform -chdir=${{ inputs.terraform_directory }} init -backend=false
+      - name: Terraform test
+        run: terraform -chdir=${{ inputs.terraform_directory }} test -no-color

@@ -12,6 +12,8 @@ Manages AWS Secrets Manager secrets and SSM Parameters for ECS services, with au
 - **Secrets**: Stored in AWS Secrets Manager, always encrypted with KMS
 - **Parameters**: Stored in AWS SSM Parameter Store, optionally encrypted (SecureString) or plain (String)
 - **Dual-mode**: Each secret/parameter can be **created** (provide `value`) or **referenced** (provide `value_from_arn`)
+- **Secret values stay out of Terraform state**: created secrets use write-only arguments. With `value_wo_version` and `secret_values_wo` the value also stays out of saved plan files. Sensitive parameters still store their value in state
+- **Requirements**: Terraform >= 1.11.4 and AWS provider >= 6.50
 - **Outputs**: The module produces ready-to-use IAM policies and ECS container definition fragments
 
 ## Usage Workflow
@@ -65,6 +67,28 @@ secrets = {
   }
 }
 ```
+
+**Creating new secrets with an ephemeral value (preferred for new secrets):**
+```hcl
+variable "api_key" {
+  type      = string
+  ephemeral = true
+  sensitive = true
+}
+
+# In the module call
+secrets = {
+  api_key = {
+    value_wo_version = 1 # raise to write a changed value
+    description      = "Third-party API key"
+  }
+}
+secret_values_wo = {
+  api_key = var.api_key
+}
+```
+
+The value must be available in every plan, apply and destroy, including the apply of a saved plan. To rotate, change the value **and** raise `value_wo_version`; changing only the value reports no changes.
 
 **Referencing existing secrets:**
 ```hcl
@@ -150,13 +174,15 @@ Check that:
 
 ## Important Rules
 
-1. **`value` and `value_from_arn` are mutually exclusive** - set one or the other per entry, never both
+1. **`value`, `value_wo_version` and `value_from_arn` are mutually exclusive** - set one per entry (`value_wo_version` is for secrets only)
 2. **`kms_key_id` is required** when creating secrets or sensitive parameters - the module will fail with a precondition error otherwise
 3. **ARN format validation** is strict:
    - Secrets: `arn:aws:secretsmanager:<region>:<account>:secret:<name>-<6chars>`
    - Parameters: `arn:aws:ssm:<region>:<account>:parameter/<name>`
 4. **Parameter tier** defaults to `Advanced` - use `Standard` only if you don't need values > 4KB
 5. **Sensitive parameters** (`sensitive = true`) use SecureString type and require KMS
+6. **`secrets` and `secret_values_wo` must match**: every secret with `value_wo_version` needs a value under the same key, and the other way around
+7. **The deploy role needs `secretsmanager:ListSecretVersionIds`** to read write-only secrets
 
 ## Common Patterns
 
@@ -210,7 +236,10 @@ module "service_secrets" {
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Precondition failed: KMS key required | Creating SecureString param without `kms_key_id` | Set `kms_key_id` or change `sensitive = false` |
+| Precondition failed: KMS key required | Creating a secret or SecureString param without `kms_key_id` | Set `kms_key_id`. For a parameter, `sensitive = false` also works |
+| Rotated value isn't written, plan shows no changes | Only the value in `secret_values_wo` changed | Raise `value_wo_version` |
+| Every secret with value_wo_version needs a value | Value not passed to this plan or apply | Pass it to every job, also the one that applies a saved plan |
+| AccessDenied on ListSecretVersionIds | Role can't read write-only secrets | Allow `secretsmanager:ListSecretVersionIds` |
 | ARN validation error | `value_from_arn` doesn't match expected format | Check ARN format (secrets need 6-char suffix) |
 | Both value and value_from_arn set | Mutually exclusive fields | Use only one per entry |
 | Empty IAM policy output | No secrets or parameters defined | Add at least one secret or parameter |
