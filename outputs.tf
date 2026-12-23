@@ -24,17 +24,17 @@ output "secret_arns" {
 output "parameters" {
   value = {
     for key, param in local.params : key => {
-      arn         = param.arn
-      id          = param.id
-      name        = param.name
-      description = param.description
-      type        = param.type
-      data_type   = param.data_type
-      version     = param.version
-
+      arn     = param.arn
+      id      = param.id
+      name    = param.name
+      type    = param.type
+      version = param.version
+      # The data source for existing parameters doesn't have these
+      description = try(param.description, null)
+      data_type   = try(param.data_type, null)
     }
   }
-  description = "Map of SSM parameters, each key is the name, the value is the parameter resource metadata (excluding parameter values)"
+  description = "Map of SSM parameters, each key is the name, the value is the parameter resource metadata (excluding parameter values). The description and data_type are null for existing parameters."
 }
 
 output "parameters_arns" {

@@ -1,6 +1,6 @@
 output "container_definition" {
   value       = module.service_secrets.container_definition
-  description = "Secrets for the ECS container definition"
+  description = "Secrets and parameters for the ECS container definition"
 }
 
 output "iam_policy_document" {

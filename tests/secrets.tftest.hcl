@@ -22,7 +22,8 @@ mock_provider "aws" {
 variables {
   kms_key_id = "alias/test"
   # `terraform test` can't apply when an ephemeral root variable is left unset
-  secret_values_wo = {}
+  secret_values_wo    = {}
+  parameter_values_wo = {}
 }
 
 # A `value` goes through the write-only argument, so it isn't in state
