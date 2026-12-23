@@ -73,6 +73,7 @@ Map of SSM parameters where each key becomes the parameter name suffix.
 ### Validations
 - `value`, `value_wo_version` and `value_from_arn` are mutually exclusive
 - `value_wo_version` needs `sensitive = true` or `data_type = "aws:ssm:integration"`
+- The value of an encrypted parameter cannot be empty
 - `value_from_arn` must match: `arn:aws:ssm:<region>:<account-id>:parameter/<name>`
 - `data_type` must be one of: `text`, `aws:ec2:image`, `aws:ssm:integration`
 - `tier` must be one of: `Standard`, `Advanced`, `Intelligent-Tiering`
@@ -94,7 +95,7 @@ Map of SSM parameters where each key becomes the parameter name suffix.
 Values for the parameters that set `value_wo_version`, by the same key. Never stored in state or plan files, so the value must be available in every plan, apply and destroy, including the apply of a saved plan.
 
 ### Validations
-- Every parameter with `value_wo_version` needs a value here
+- Every parameter with `value_wo_version` needs a value here that is not empty
 - Every key here needs a parameter with `value_wo_version`
 
 ## context

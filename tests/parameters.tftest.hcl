@@ -172,6 +172,38 @@ run "null_ephemeral_value_fails" {
   expect_failures = [var.parameter_values_wo]
 }
 
+# The provider would put the real value in state on the next read
+run "empty_ephemeral_value_fails" {
+  command = plan
+
+  variables {
+    parameters          = { dsn = { value_wo_version = 1, sensitive = true } }
+    parameter_values_wo = { dsn = "" }
+  }
+
+  expect_failures = [var.parameter_values_wo]
+}
+
+run "empty_sensitive_value_fails" {
+  command = plan
+
+  variables {
+    parameters = { dsn = { value = "", sensitive = true } }
+  }
+
+  expect_failures = [var.parameters]
+}
+
+run "empty_webhook_value_fails" {
+  command = plan
+
+  variables {
+    parameters = { hook = { value = "", data_type = "aws:ssm:integration" } }
+  }
+
+  expect_failures = [var.parameters]
+}
+
 run "ephemeral_value_without_a_parameter_fails" {
   command = plan
 

@@ -189,6 +189,14 @@ variable "parameters" {
   validation {
     condition = alltrue([
       for key, value in var.parameters :
+      value.sensitive || value.data_type == "aws:ssm:integration" ? value.value != "" : true
+    ])
+    error_message = "The value of an encrypted parameter cannot be empty"
+  }
+
+  validation {
+    condition = alltrue([
+      for key, value in var.parameters :
       value.value_from_arn == null ? true :
       length(regexall("^arn:aws:ssm:[a-zA-Z0-9-]+:[0-9]{12}:parameter/[a-zA-Z0-9-_/]+$", value.value_from_arn)) > 0
     ])
@@ -222,9 +230,11 @@ variable "parameter_values_wo" {
   validation {
     condition = alltrue([
       for key, value in var.parameters :
-      value.value_wo_version == null ? true : try(var.parameter_values_wo[key], null) != null
+      # With an empty value the provider no longer treats the parameter as write-only,
+      # and its next read puts the real value in state
+      value.value_wo_version == null ? true : try(length(var.parameter_values_wo[key]) > 0, false)
     ])
-    error_message = "Every parameter with value_wo_version needs a value under the same key in parameter_values_wo"
+    error_message = "Every parameter with value_wo_version needs a value that is not empty under the same key in parameter_values_wo"
   }
 
   validation {
