@@ -12,7 +12,7 @@ Manages AWS Secrets Manager secrets and SSM Parameters for ECS services, with au
 - **Secrets**: Stored in AWS Secrets Manager, always encrypted with KMS
 - **Parameters**: Stored in AWS SSM Parameter Store, optionally encrypted (SecureString) or plain (String)
 - **Dual-mode**: Each secret/parameter can be **created** (provide `value`) or **referenced** (provide `value_from_arn`)
-- **Secret values stay out of Terraform state**: created secrets use write-only arguments. With `value_wo_version` and `secret_values_wo` the value also stays out of saved plan files. Sensitive parameters still store their value in state
+- **Secret values stay out of Terraform state**: created secrets and encrypted parameters use write-only arguments. With `value_wo_version` and `secret_values_wo` or `parameter_values_wo` the value also stays out of saved plan files. The value of a parameter that is not encrypted is in state
 - **Requirements**: Terraform >= 1.11.4 and AWS provider >= 6.50
 - **Outputs**: The module produces ready-to-use IAM policies and ECS container definition fragments
 
@@ -121,6 +121,20 @@ parameters = {
 }
 ```
 
+**Creating sensitive parameters with an ephemeral value (preferred for new ones):**
+```hcl
+parameters = {
+  connection_string = {
+    value_wo_version = 1 # raise to write a changed value
+    sensitive        = true
+    description      = "Database connection string"
+  }
+}
+parameter_values_wo = {
+  connection_string = var.connection_string # ephemeral variable
+}
+```
+
 **Referencing existing parameters:**
 ```hcl
 parameters = {
@@ -174,15 +188,16 @@ Check that:
 
 ## Important Rules
 
-1. **`value`, `value_wo_version` and `value_from_arn` are mutually exclusive** - set one per entry (`value_wo_version` is for secrets only)
+1. **`value`, `value_wo_version` and `value_from_arn` are mutually exclusive** - set one per entry (for a parameter, `value_wo_version` needs `sensitive = true` or `data_type = "aws:ssm:integration"`)
 2. **`kms_key_id` is required** when creating secrets or sensitive parameters - the module will fail with a precondition error otherwise
 3. **ARN format validation** is strict:
    - Secrets: `arn:aws:secretsmanager:<region>:<account>:secret:<name>-<6chars>`
    - Parameters: `arn:aws:ssm:<region>:<account>:parameter/<name>`
 4. **Parameter tier** defaults to `Advanced` - use `Standard` only if you don't need values > 4KB
 5. **Sensitive parameters** (`sensitive = true`) use SecureString type and require KMS
-6. **`secrets` and `secret_values_wo` must match**: every secret with `value_wo_version` needs a value under the same key, and the other way around
+6. **`secrets` and `secret_values_wo` must match**: every secret with `value_wo_version` needs a value under the same key, and the other way around. The same goes for `parameters` and `parameter_values_wo`
 7. **The deploy role needs `secretsmanager:ListSecretVersionIds`** to read write-only secrets
+8. **Never change the description or KMS key of an encrypted parameter outside Terraform**: the next apply fails. Changing them in Terraform works and writes the value again
 
 ## Common Patterns
 
@@ -237,9 +252,10 @@ module "service_secrets" {
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Precondition failed: KMS key required | Creating a secret or SecureString param without `kms_key_id` | Set `kms_key_id`. For a parameter, `sensitive = false` also works |
-| Rotated value isn't written, plan shows no changes | Only the value in `secret_values_wo` changed | Raise `value_wo_version` |
-| Every secret with value_wo_version needs a value | Value not passed to this plan or apply | Pass it to every job, also the one that applies a saved plan |
+| Rotated value isn't written, plan shows no changes | Only the value in `secret_values_wo` or `parameter_values_wo` changed | Raise `value_wo_version` |
+| Every secret (or parameter) with value_wo_version needs a value | Value not passed to this plan or apply | Pass it to every job, also the one that applies a saved plan |
 | AccessDenied on ListSecretVersionIds | Role can't read write-only secrets | Allow `secretsmanager:ListSecretVersionIds` |
+| `Value '' at 'value' failed to satisfy constraint` on a parameter | Its description or KMS key was changed outside Terraform | Undo that change, or change the value, description or `value_wo_version` in Terraform |
 | ARN validation error | `value_from_arn` doesn't match expected format | Check ARN format (secrets need 6-char suffix) |
 | Both value and value_from_arn set | Mutually exclusive fields | Use only one per entry |
 | Empty IAM policy output | No secrets or parameters defined | Add at least one secret or parameter |

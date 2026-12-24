@@ -8,6 +8,7 @@ module "label" {
 }
 
 module "service_secrets" {
+  # checkov:skip=CKV2_AWS_34: False positive, the parameter is a SecureString. Checkov can't resolve the type inside the module.
   source = "../../"
 
   context    = module.label.context
@@ -29,5 +30,18 @@ module "service_secrets" {
 
   secret_values_wo = {
     ATTIO_API_KEY = var.attio_api_key
+  }
+
+  # Sensitive parameters work the same way
+  parameters = {
+    SMTP_URL = {
+      value_wo_version = 1
+      sensitive        = true
+      description      = "Mail server with credentials"
+    }
+  }
+
+  parameter_values_wo = {
+    SMTP_URL = var.smtp_url
   }
 }
