@@ -8,7 +8,9 @@ updates:
     schedule:
       interval: "monthly"
   - package-ecosystem: "terraform"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/*"
     labels:
       - "dependencies"
       - "terraform"

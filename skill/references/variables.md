@@ -14,7 +14,7 @@ KMS Key identifier for encrypting secret values. Accepts: Key ID, Key ARN, Alias
 
 | Property | Value |
 |----------|-------|
-| Type | `map(object({ value, description, value_from_arn }))` |
+| Type | `map(object({ value, value_wo_version, description, value_from_arn }))` |
 | Default | `{}` |
 | Sensitive | Yes |
 
@@ -24,13 +24,30 @@ Map of secrets where each key becomes the secret name suffix.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `value` | `string` | One of value/value_from_arn | The secret value. Creates a new Secrets Manager secret. |
+| `value` | `string` | One of value/value_wo_version/value_from_arn | The secret value. Creates a new Secrets Manager secret. Not stored in state, except for a 32-bit hash that triggers an update when the value changes. |
+| `value_wo_version` | `number` | One of value/value_wo_version/value_from_arn | Creates a new Secrets Manager secret with the value from `secret_values_wo`. Raise it to write a changed value. |
 | `description` | `string` | No | Description for the secret |
-| `value_from_arn` | `string` | One of value/value_from_arn | ARN of an existing secret to reference |
+| `value_from_arn` | `string` | One of value/value_wo_version/value_from_arn | ARN of an existing secret to reference |
 
 ### Validations
-- `value` and `value_from_arn` are mutually exclusive
+- `value`, `value_wo_version` and `value_from_arn` are mutually exclusive
 - `value_from_arn` must match: `arn:aws:secretsmanager:<region>:<account-id>:secret:<name>-<6chars>`
+- Creating a secret without `kms_key_id` fails the plan
+
+## secret_values_wo
+
+| Property | Value |
+|----------|-------|
+| Type | `map(string)` |
+| Default | `{}` |
+| Sensitive | Yes |
+| Ephemeral | Yes |
+
+Values for the secrets that set `value_wo_version`, by the same key. Never stored in state or plan files, so the value must be available in every plan, apply and destroy, including the apply of a saved plan.
+
+### Validations
+- Every secret with `value_wo_version` needs a value here
+- Every key here needs a secret with `value_wo_version`
 
 ## parameters
 

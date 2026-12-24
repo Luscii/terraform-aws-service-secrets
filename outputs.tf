@@ -1,10 +1,11 @@
 output "secrets" {
+  # The description is sensitive only because it comes from the `secrets` input
   value = {
     for key, secret in local.secrets : key => {
       arn         = secret.arn
       id          = secret.id
       name        = secret.name
-      description = secret.description
+      description = nonsensitive(secret.description)
     }
   }
   description = "Map of secrets, each key is the name, the value is the secret resource metadata (excluding secret values)"
