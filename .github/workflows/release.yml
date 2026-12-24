@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.release.tag_name }}
       - name: Create Linear release
-        uses: linear/linear-release-action@e01367f7b3c3a18868a4aab21ea6fdae80430050 # v0.14.2
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           name: ${{ github.event.repository.name }} (${{ github.event.release.tag_name }})
