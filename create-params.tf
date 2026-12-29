@@ -1,7 +1,7 @@
 locals {
   params_to_create = {
     for key, value in var.parameters : key => value
-    if value.value != null
+    if value.value != null || value.value_wo_version != null
   }
   params_to_create_keys_set = nonsensitive(toset(keys(local.params_to_create)))
 }
@@ -50,6 +50,24 @@ locals {
   }
 }
 
+locals {
+  # The provider can't detect a changed write-only value, only a changed version.
+  # The description and key are part of the version, because the provider sends an
+  # empty value, which AWS rejects, when one of those changes and the version doesn't:
+  # https://github.com/hashicorp/terraform-provider-aws/issues/50182
+  # 32 bits of the hash is enough to notice a change and too little to identify a
+  # strong value from state. It is marked sensitive to keep it out of plan output.
+  param_versions = {
+    for key, value in local.params_to_create : key => sensitive(parseint(substr(sha256(jsonencode([
+      value.value,
+      value.value_wo_version,
+      value.description,
+      local.param_key_ids[key],
+    ])), 0, 8), 16))
+    if local.param_types[key] == "SecureString"
+  }
+}
+
 resource "aws_ssm_parameter" "param" {
   for_each = local.params_to_create_keys_set
 
@@ -57,8 +75,17 @@ resource "aws_ssm_parameter" "param" {
   description = local.params_to_create[each.key].description
   type        = local.param_types[each.key]
   key_id      = local.param_key_ids[each.key]
-  value       = local.params_to_create[each.key].value
   data_type   = local.params_to_create[each.key].data_type
+
+  value = local.param_types[each.key] == "SecureString" ? null : local.params_to_create[each.key].value
+
+  # Write-only: the provider sends the value to AWS, but it is never stored in state
+  value_wo = local.param_types[each.key] != "SecureString" ? null : (
+    local.params_to_create[each.key].value_wo_version != null
+    ? var.parameter_values_wo[each.key]
+    : local.params_to_create[each.key].value
+  )
+  value_wo_version = local.param_types[each.key] == "SecureString" ? local.param_versions[each.key] : null
 
   tags = module.param_path[each.key].tags
 

@@ -23,10 +23,11 @@ run "example_applies" {
     kms_key_id     = "alias/test"
     attio_api_key  = "attio"
     session_secret = "session"
+    smtp_url       = "smtp"
   }
 
   assert {
-    condition     = length(output.container_definition) == 2
-    error_message = "The example must create both secrets"
+    condition     = length(output.container_definition) == 3
+    error_message = "The example must create both secrets and the parameter"
   }
 }

@@ -138,22 +138,29 @@ variable "path_tags" {
 variable "parameters" {
   type = map(
     object({
-      data_type      = optional(string, "text")
-      description    = optional(string)
-      sensitive      = optional(bool, false)
-      tier           = optional(string, "Advanced")
-      value          = optional(string)
-      value_from_arn = optional(string)
+      data_type        = optional(string, "text")
+      description      = optional(string)
+      sensitive        = optional(bool, false)
+      tier             = optional(string, "Advanced")
+      value            = optional(string)
+      value_wo_version = optional(number)
+      value_from_arn   = optional(string)
     })
   )
-  description = "Map of parameters, each key will be the name. When the value is set, a parameter is created. Otherwise the arn of existing parameter is added to the outputs."
+  description = <<-EOT
+    Map of parameters, each key will be the name. Set one of these per parameter:
+    - `value`: creates a parameter with this value. For an encrypted parameter (`sensitive = true`, or data_type `aws:ssm:integration`) the value is not stored in state, only a short hash that triggers an update when the value changes. It can appear in a saved plan file.
+    - `value_wo_version`: creates an encrypted parameter with the value from `parameter_values_wo` under the same key, which is stored in neither state nor plan files. Raise the number to write a changed value.
+    - `value_from_arn`: adds the arn of an existing parameter to the outputs.
+    A parameter with `sensitive = true` requires `kms_key_id`.
+  EOT
   default     = {}
 
   validation {
     condition = alltrue([
-      for key, value in var.parameters : (value.value != null) || (value.value_from_arn != null)
+      for key, value in var.parameters : value.value != null || value.value_wo_version != null || value.value_from_arn != null
     ])
-    error_message = "Either value or value_from_arn must be set for each parameter"
+    error_message = "One of value, value_wo_version or value_from_arn must be set for each parameter"
   }
 
   validation {
@@ -161,6 +168,30 @@ variable "parameters" {
       for key, value in var.parameters : (value.value != null && value.value_from_arn != null) ? false : true
     ])
     error_message = "value and value_from_arn cannot be set at the same time for a parameter"
+  }
+
+  validation {
+    condition = alltrue([
+      for key, value in var.parameters :
+      value.value_wo_version == null ? true : value.value == null && value.value_from_arn == null
+    ])
+    error_message = "value_wo_version cannot be combined with value or value_from_arn for a parameter"
+  }
+
+  validation {
+    condition = alltrue([
+      for key, value in var.parameters :
+      value.value_wo_version == null ? true : value.sensitive || value.data_type == "aws:ssm:integration"
+    ])
+    error_message = "value_wo_version is only for encrypted parameters: set sensitive = true, or use value"
+  }
+
+  validation {
+    condition = alltrue([
+      for key, value in var.parameters :
+      value.sensitive || value.data_type == "aws:ssm:integration" ? value.value != "" : true
+    ])
+    error_message = "The value of an encrypted parameter cannot be empty"
   }
 
   validation {
@@ -186,5 +217,30 @@ variable "parameters" {
       contains(["Standard", "Advanced", "Intelligent-Tiering"], value.tier)
     ])
     error_message = "tier must be one of: Standard, Advanced, Intelligent-Tiering"
+  }
+}
+
+variable "parameter_values_wo" {
+  type        = map(string)
+  ephemeral   = true
+  sensitive   = true
+  description = "Values for the parameters that set `value_wo_version`, by the same key. Ephemeral: never stored in state or plan files, so the value must be available in every plan and apply, including the apply of a saved plan."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for key, value in var.parameters :
+      # With an empty value the provider no longer treats the parameter as write-only,
+      # and its next read puts the real value in state
+      value.value_wo_version == null ? true : try(length(var.parameter_values_wo[key]) > 0, false)
+    ])
+    error_message = "Every parameter with value_wo_version needs a value that is not empty under the same key in parameter_values_wo"
+  }
+
+  validation {
+    condition = alltrue([
+      for key in keys(var.parameter_values_wo) : try(var.parameters[key].value_wo_version, null) != null
+    ])
+    error_message = "Every key in parameter_values_wo needs an entry in parameters with value_wo_version set"
   }
 }

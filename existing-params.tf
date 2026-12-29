@@ -24,4 +24,8 @@ data "aws_ssm_parameter" "existing" {
   for_each = local.existing_params_keys_set
 
   name = local.params_names[each.key]
+
+  # The data source stores the value in state. Without decryption that is only the
+  # encrypted text for a SecureString.
+  with_decryption = false
 }

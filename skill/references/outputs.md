@@ -45,7 +45,7 @@ Map of secret version IDs.
 Flat list of all secret ARNs.
 
 ### parameters
-Map of created/referenced parameter metadata (excludes actual values).
+Map of created/referenced parameter metadata (excludes actual values). `description` and `data_type` are `null` for referenced parameters.
 - Type: `map(object({ arn, id, name, description, type, data_type, version }))`
 
 ### parameters_arns

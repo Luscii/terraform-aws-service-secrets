@@ -15,3 +15,10 @@ variable "session_secret" {
   sensitive   = true
   description = "Secret that signs the session cookies"
 }
+
+variable "smtp_url" {
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+  description = "Mail server URL with credentials, for example from TF_VAR_smtp_url. Needed in every plan and apply."
+}

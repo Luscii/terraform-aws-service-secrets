@@ -53,7 +53,7 @@ Values for the secrets that set `value_wo_version`, by the same key. Never store
 
 | Property | Value |
 |----------|-------|
-| Type | `map(object({ data_type, description, sensitive, tier, value, value_from_arn }))` |
+| Type | `map(object({ data_type, description, sensitive, tier, value, value_wo_version, value_from_arn }))` |
 | Default | `{}` |
 
 Map of SSM parameters where each key becomes the parameter name suffix.
@@ -62,15 +62,18 @@ Map of SSM parameters where each key becomes the parameter name suffix.
 
 | Field | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
-| `value` | `string` | - | One of value/value_from_arn | The parameter value. Creates a new SSM parameter. |
+| `value` | `string` | - | One of value/value_wo_version/value_from_arn | The parameter value. Creates a new SSM parameter. For an encrypted parameter it is not stored in state, except for a 32-bit hash that triggers an update. |
+| `value_wo_version` | `number` | - | One of value/value_wo_version/value_from_arn | Creates a new encrypted SSM parameter with the value from `parameter_values_wo`. Raise it to write a changed value. |
 | `description` | `string` | - | No | Description for the parameter |
 | `sensitive` | `bool` | `false` | No | When `true`, uses SecureString type with KMS encryption |
 | `tier` | `string` | `"Advanced"` | No | One of: `Standard`, `Advanced`, `Intelligent-Tiering` |
 | `data_type` | `string` | `"text"` | No | One of: `text`, `aws:ec2:image`, `aws:ssm:integration` |
-| `value_from_arn` | `string` | - | One of value/value_from_arn | ARN of an existing parameter to reference |
+| `value_from_arn` | `string` | - | One of value/value_wo_version/value_from_arn | ARN of an existing parameter to reference |
 
 ### Validations
-- `value` and `value_from_arn` are mutually exclusive
+- `value`, `value_wo_version` and `value_from_arn` are mutually exclusive
+- `value_wo_version` needs `sensitive = true` or `data_type = "aws:ssm:integration"`
+- The value of an encrypted parameter cannot be empty
 - `value_from_arn` must match: `arn:aws:ssm:<region>:<account-id>:parameter/<name>`
 - `data_type` must be one of: `text`, `aws:ec2:image`, `aws:ssm:integration`
 - `tier` must be one of: `Standard`, `Advanced`, `Intelligent-Tiering`
@@ -79,6 +82,21 @@ Map of SSM parameters where each key becomes the parameter name suffix.
 - `data_type = "aws:ssm:integration"` -> SecureString, no KMS key needed, uses special webhook prefix
 - `sensitive = true` -> SecureString with KMS encryption (requires `kms_key_id`)
 - Otherwise -> String (no encryption)
+
+## parameter_values_wo
+
+| Property | Value |
+|----------|-------|
+| Type | `map(string)` |
+| Default | `{}` |
+| Sensitive | Yes |
+| Ephemeral | Yes |
+
+Values for the parameters that set `value_wo_version`, by the same key. Never stored in state or plan files, so the value must be available in every plan, apply and destroy, including the apply of a saved plan.
+
+### Validations
+- Every parameter with `value_wo_version` needs a value here that is not empty
+- Every key here needs a parameter with `value_wo_version`
 
 ## context
 
