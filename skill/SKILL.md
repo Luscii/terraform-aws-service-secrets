@@ -1,5 +1,5 @@
 ---
-name: using-service-secrets
+name: luscii-service-secrets
 description: 'Guides usage of the terraform-aws-service-secrets module for managing AWS Secrets Manager secrets and SSM Parameters consumed by ECS services. Use when asked to "add a secret", "add a parameter", "configure secrets", "use service-secrets module", "ECS secrets", "SSM parameters", or working with this Terraform module.'
 ---
 
@@ -32,7 +32,8 @@ Progress:
 
 ```hcl
 module "service_secrets" {
-  source = "github.com/Luscii/terraform-aws-service-secrets?ref=<version>"
+  source  = "registry.connectstudios.com/luscii/service-secrets/aws"
+  version = "~> 2.0"
 
   context = module.this.context  # CloudPosse label context
 }
@@ -189,7 +190,8 @@ Check that:
 ### Secrets-only (no parameters)
 ```hcl
 module "service_secrets" {
-  source     = "github.com/Luscii/terraform-aws-service-secrets?ref=<version>"
+  source     = "registry.connectstudios.com/luscii/service-secrets/aws"
+  version    = "~> 2.0"
   context    = module.this.context
   kms_key_id = aws_kms_key.secrets.id
 
@@ -202,7 +204,8 @@ module "service_secrets" {
 ### Parameters-only (non-sensitive)
 ```hcl
 module "service_secrets" {
-  source  = "github.com/Luscii/terraform-aws-service-secrets?ref=<version>"
+  source  = "registry.connectstudios.com/luscii/service-secrets/aws"
+  version = "~> 2.0"
   context = module.this.context
 
   parameters = {
@@ -216,7 +219,8 @@ module "service_secrets" {
 ### Mixed: new + existing
 ```hcl
 module "service_secrets" {
-  source     = "github.com/Luscii/terraform-aws-service-secrets?ref=<version>"
+  source     = "registry.connectstudios.com/luscii/service-secrets/aws"
+  version    = "~> 2.0"
   context    = module.this.context
   kms_key_id = aws_kms_key.secrets.id
 
