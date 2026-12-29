@@ -9,7 +9,7 @@ template: |
   $CHANGES
 
 prerelease: false
-latest: "true"
+latest: true
 
 version-resolver:
   major:
