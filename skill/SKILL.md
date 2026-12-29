@@ -44,9 +44,10 @@ it. In `Luscii/supporting-service-template` it is declared as `module "label"` i
 `infrastructure/main.tf`, so there the line reads `context = module.label.context`. Substitute
 your own; copying `module.this` verbatim into a repo that has no such module fails to resolve.
 
-**`context` is not optional in practice.** Omitting it drops the `<project>/` prefix from the
-generated secret names, which breaks any KMS key policy that scopes the deploy role to that
-project's secrets, as the supporting-service template's does.
+**Set `context` when the module creates secrets or parameters.** Omitting it drops the
+`<project>/` prefix from the generated names, which breaks any KMS key policy that scopes the
+deploy role to that project's secrets, as the supporting-service template's does. When you
+only refer to existing ones with `value_from_arn`, you can leave it out.
 
 ### Step 2: Set Up KMS Key
 
